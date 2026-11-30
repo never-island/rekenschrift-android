@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Rekenschrift</title>
+<script src="jspdf.umd.min.js" defer></script>
+<style>@font-face{font-family:Andika;font-weight:400;src:url(fonts/andika-latin-400-normal.woff2) format("woff2")}@font-face{font-family:Andika;font-weight:700;src:url(fonts/andika-latin-700-normal.woff2) format("woff2")}</style>
+<style>
+/* VOICE: warm, calm, clear for a 5- and 7-year-old; a parent sets things up.
+   IDEA: a Dutch school maths notebook (rekenschrift) with squared paper.
+   PICTURE: the sum itself on a patch of squared paper, one digit per square.
+   COLOUR and TYPE: white paper, fountain-pen blue ink, teacher's red pen, gold stars; Andika (made for early readers).
+   LAYOUT: one column: progress, paper, message, big number pad. */
+:root{color-scheme:light;
+--bg:#f3f5fb;--paper:#ffffff;--grid:#c9d7f0;
+--ink:#1d2f9e;--text:#18203a;--muted:#5b6481;
+--red:#cc2a2a;--redbg:#fde8e7;--tint:#e6ecff;
+--hi:#fff6d6;--key:#ffffff;--gold:#f1b300;--margin:#efb0b0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 Andika,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);max-width:760px;margin:auto}
+.top h1{margin:0;font-size:32px;line-height:1.05;color:var(--ink);letter-spacing:-.01em}
+main{max-width:760px;margin:auto;padding:0 max(4vw,16px) 40px}
+.ghost{background:none;border:2px solid var(--grid);border-radius:12px;padding:8px 14px;min-height:44px}
+.big{display:block;width:100%;max-width:360px;margin:14px auto 0;min-height:60px;border:0;border-radius:16px;background:var(--ink);color:var(--paper);font-size:24px;font-weight:700}
+.bar{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
+.bar h2{margin:0;font-size:24px}
+.prog{flex:1;display:flex;gap:6px;flex-wrap:wrap}
+.prog i{width:14px;height:14px;border-radius:50%;border:2px solid var(--grid)}
+.prog i.c{border-color:var(--ink)}.prog i.g{background:var(--gold);border-color:var(--gold)}.prog i.f{background:var(--grid)}
+.cnt{font-weight:700;color:var(--muted);white-space:nowrap}
+.paper{background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--grid),0 10px 30px -18px #0005;display:flex;justify-content:center;overflow:hidden;border-left:4px solid var(--margin)}
+.board{--c:min(64px,calc((100vw - 56px) / var(--n)));padding:calc(var(--c)/2);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:var(--c) var(--c);background-position:calc(var(--c)/2 - 1px) calc(var(--c)/2 - 1px)}
+.g{display:grid}
+.cell{width:var(--c);height:var(--c);display:grid;place-items:center;font-size:calc(var(--c)*.64);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;padding:0;border:0;background:none}
+.dig,.op{color:var(--text)}
+.under{box-shadow:inset 0 -3px 0 var(--text)}
+.ans{color:var(--ink);border-radius:6px}
+.ans:empty::after{content:"";width:40%;height:3px;border-radius:2px;background:var(--grid);margin-top:45%}
+.act{background:var(--tint);box-shadow:inset 0 0 0 3px var(--ink)}
+.hi{background-color:var(--hi)}
+.ans.act,.scr.act{background:var(--tint)}
+.ans.bad{color:var(--red);background:var(--redbg)}
+.ans.fix{color:var(--red)}
+.scr{font-size:calc(var(--c)*.4);color:var(--ink);align-items:end;padding-bottom:4px;border-radius:6px}
+.scr.auto{color:var(--red);font-style:italic}
+.strike{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:3px}
+.msg{min-height:30px;text-align:center;font-size:22px;font-weight:700;margin:14px 0 4px;color:var(--ink)}
+.msg.err{color:var(--red)}
+.tools{display:flex;justify-content:center;margin-bottom:8px}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:360px;margin:6px auto 0}
+.pad button{min-height:64px;border-radius:16px;border:2px solid var(--grid);background:var(--key);font-size:30px;font-weight:700;box-shadow:0 3px 0 var(--grid)}
+.pad button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--grid)}
+.pad .ok{background:var(--ink);color:var(--paper);border-color:var(--ink);font-size:22px}
+.pad .del{font-size:22px}
+.pad .blank{visibility:hidden}
+.hint{background:var(--paper);border:2px dashed var(--grid);border-radius:14px;padding:12px 16px;margin:10px auto 0;max-width:520px;text-align:center}
+.hint p{margin:6px 0 0}
+.tf{display:inline-grid;grid-template-columns:repeat(5,18px);gap:5px;padding:7px;margin:4px;border:2px solid var(--grid);border-radius:8px}
+.tf i,.grp i{width:18px;height:18px;border-radius:50%;background:var(--paper);border:2px solid var(--grid)}
+i.b{background:var(--ink);border-color:var(--ink)}i.r{background:var(--red);border-color:var(--red)}
+i.x{background:var(--grid);border-color:var(--grid);position:relative}
+i.x::after{content:"";position:absolute;left:-4px;right:-4px;top:6px;height:3px;background:var(--red);transform:rotate(-40deg)}
+.groups{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.grp{display:inline-grid;grid-template-columns:repeat(5,12px);gap:3px;padding:5px;border:2px solid var(--grid);border-radius:8px}
+.grp i{width:12px;height:12px}
+.kids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.kid{background:var(--paper);border-radius:18px;padding:18px;border-left:4px solid var(--margin);box-shadow:0 10px 30px -20px #0005;display:flex;flex-direction:column}
+.kid h2{margin:0;font-size:32px;line-height:1.05;color:var(--ink)}
+.kid .paper{box-shadow:none;border:0;margin:12px 0}
+.kid p{margin:4px 0}
+.kid .big{margin-top:auto}
+.wide{display:block;width:100%;max-width:360px;margin:10px auto 0;font-weight:700}
+.dlmsg{text-align:center;min-height:1em}
+.muted,.last{color:var(--muted);font-size:15px}
+.intro{color:var(--muted);margin:0 0 16px}
+.done{text-align:center;padding:10px 0}
+.done h2{font-size:44px;line-height:1.05;margin:10px 0;color:var(--ink)}
+.stars{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:14px 0}
+.star{width:40px;height:40px;fill:var(--grid)}.star.on{fill:var(--gold)}
+.set{background:var(--paper);border-radius:18px;padding:18px;margin-bottom:16px;border-left:4px solid var(--margin)}
+.set label.nm{display:flex;flex-direction:column;gap:4px;font-weight:700;margin-bottom:12px}
+input[type=text],select{min-height:44px;font-size:16px;border:2px solid var(--grid);border-radius:10px;padding:6px 10px;background:var(--bg);font-weight:400}
+.oprow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.chk{display:flex;align-items:center;gap:8px;min-width:190px;min-height:44px;font-weight:700}
+.chk input,.rad input{width:22px;height:22px;accent-color:var(--ink)}
+.oprow select{flex:1;min-width:200px}
+fieldset{border:0;padding:0;margin:8px 0 0}legend{font-weight:700;margin-bottom:6px}
+.rad{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.rad small{display:block;color:var(--muted);font-size:14px}
+.set h3{font-size:17px;margin:16px 0 6px}
+.hist{list-style:none;padding:0;margin:0 0 10px}
+.hist li{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 0;border-top:1px solid var(--grid);font-size:15px}
+.hist li span:first-child{min-width:70px;font-weight:700}
+.shake{animation:sh .4s}
+@keyframes sh{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.pop{animation:pp .5s}
+@keyframes pp{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@supports (container-type:inline-size){.paper{container-type:inline-size}.board{--c:min(64px,calc(100cqw / var(--n)))}}
+@media(prefers-reduced-motion:reduce){.shake,.pop{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Rekenschrift</h1><button class="ghost" id="parent" data-a="settings">Ouders</button></header>
+<main id="app"></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
+const dg=(n,p)=>Math.floor(n/10**p)%10;
+const len=n=>String(n).length;
+const OPS={add:'Optellen',sub:'Aftrekken',mul:'Keersommen'};
+const SYM={add:'+',sub:'−',mul:'×'};
+const LV={
+ add:[['t10','Tot 10'],['t20','Tot 20'],['c2','Tot 100, zonder tientalovergang'],['c2c','Tot 100, met tientalovergang'],['c3','Tot 1000']],
+ sub:[['t10','Tot 10'],['t20','Tot 20'],['c2','Tot 100, zonder tientalovergang'],['c2b','Tot 100, met tientalovergang'],['c3','Tot 1000']],
+ mul:[['t1','Tafels van 1, 2, 5 en 10'],['t5','Tafels van 1 tot en met 5'],['t10','Tafels van 1 tot en met 10'],['c21','2 cijfers keer 1 cijfer']]};
+const HELP=['Veel hulp','Beetje hulp','Zelf doen'];
+const HELPD=['Elk cijfer wordt meteen nagekeken. Er is een hint-knop.','Nakijken na Klaar: foute vakjes worden rood. Er is een hint-knop.','Nakijken na Klaar, zonder te laten zien welk vakje fout is. Geen hints.'];
+const PRAISE=['Goed zo!','Super!','Knap gedaan!','Helemaal goed!','Top!'];
+const DEF=()=>({profiles:[
+ {name:'Oudste',on:{add:true,sub:true,mul:true},lv:{add:'c2c',sub:'c2b',mul:'t5'},count:10,help:1,hist:[]},
+ {name:'Jongste',on:{add:true,sub:false,mul:false},lv:{add:'t10',sub:'t10',mul:'t1'},count:6,help:0,hist:[]}]});
+let S=null;try{S=JSON.parse(localStorage.getItem('rekenschrift-v1'))}catch(e){}
+if(!S||!Array.isArray(S.profiles))S=DEF();
+const save=()=>{try{localStorage.setItem('rekenschrift-v1',JSON.stringify(S))}catch(e){}};
+let view='home';
+let G={act:{r:'',p:-1},list:[],i:0,prof:0,fx:'',lastAns:0};
+
+function gen(op,lv){
+ let a,b;
+ if(op==='add'){
+  if(lv==='t10'){a=r(1,9);b=r(1,10-a)}
+  else if(lv==='t20'){do{a=r(2,15);b=r(2,10)}while(a+b>20||a+b<8)}
+  else if(lv==='c2'){const au=r(1,8),at=r(1,8);a=at*10+au;b=r(1,9-at)*10+r(0,9-au)}
+  else if(lv==='c2c'){const au=r(2,9),at=r(1,7);a=at*10+au;b=r(1,8-at)*10+r(10-au,9)}
+  else{a=r(100,899);b=r(100,999-a)}
+ }else if(op==='sub'){
+  if(lv==='t10'){a=r(2,10);b=r(1,a)}
+  else if(lv==='t20'){a=r(11,20);b=r(2,a-1)}
+  else if(lv==='c2'){const at=r(2,9),au=r(1,9);a=at*10+au;b=r(1,at-1)*10+r(0,au)}
+  else if(lv==='c2b'){const au=r(0,8),at=r(3,9);a=at*10+au;b=r(1,at-2)*10+r(au+1,9)}
+  else{a=r(2,9)*100+r(1,9)*10+r(0,9);b=r(100,a-1)}
+ }else{
+  if(lv==='c21'){a=r(12,99);b=r(2,9)}
+  else{const set=lv==='t1'?[1,2,5,10]:lv==='t5'?[1,2,3,4,5]:[1,2,3,4,5,6,7,8,9,10];b=set[r(0,set.length-1)];a=r(1,10)}
+ }
+ const res=op==='add'?a+b:op==='sub'?a-b:a*b;
+ const P={op,a,b,res,kind:'row',hint:{},carryIn:{},notes:{},scrPos:[]};
+ return P;
+}
+function prep(P){
+ const {op,a,b,res}=P,L=len(res);
+ if(op==='sub'){
+  const cur=[];for(let p=0;p<len(a);p++)cur[p]=dg(a,p);
+  for(let p=0;p<len(a);p++)P.scrPos.push(p);
+  for(let p=0;p<L;p++){
+   const x=cur[p],y=dg(b,p),pre=x!==dg(a,p)?`De ${dg(a,p)} is ${x} geworden. `:'';
+   if(x<y){P.notes[p]={[p]:x+10,[p+1]:cur[p+1]-1};P.hint[p]=`${pre}${x} − ${y} gaat niet. Leen 1 van het cijfer links. ${x+10} − ${y} = ${x+10-y}. Schrijf ${x+10-y}.`;cur[p]+=10;cur[p+1]-=1}
+   else P.hint[p]=`${pre}${x} − ${y} = ${x-y}. Schrijf ${x-y}.`;
+  }
+  return;
+ }
+ for(let p=1;p<L;p++)P.scrPos.push(p);
+ let c=0;const top=op==='mul'?len(a):Math.max(len(a),len(b));
+ for(let p=0;p<L;p++){
+  P.carryIn[p]=c;
+  if(p>=top){P.hint[p]=`Schrijf de onthouden ${c} op.`;continue}
+  const x=dg(a,p),y=op==='mul'?b:dg(b,p),s=op==='mul'?x*b+c:x+y+c;
+  const plus=c?` + ${c} (onthouden)`:'';
+  P.hint[p]=(op==='mul'?`${b} × ${x}${plus}`:`${x} + ${y}${plus}`)+` = ${s}. `+(s>9?`Schrijf ${s%10}, onthoud ${Math.floor(s/10)}.`:`Schrijf ${s}.`);
+  c=Math.floor(s/10);
+ }
+}
+function reset(P){Object.assign(P,{ans:{},st:{},scr:{},auto:{},strike:{},mist:0,tries:0,done:false,good:false,msg:'',err:false,showHint:false,hinted:false})}
+function startProblem(){
+ const P=G.list[G.i],L=len(P.res);
+ G.act={r:'ans',p:P.kind==='col'?0:L-1};G.lastAns=G.act.p;
+ applyNotes(P,G.act.p);
+}
+function applyNotes(P,p){
+ if(P.kind!=='col'||S.profiles[G.prof].help!==0)return;
+ if(P.op!=='sub'){if(P.carryIn[p]>0&&P.scrPos.includes(p)){P.scr[p]=String(P.carryIn[p]);P.auto[p]=1}}
+ else{const n=P.notes[p];if(n)for(const q in n){P.scr[q]=String(n[q]);P.auto[q]=1;P.strike[q]=1}}
+}
+function genList(pr,n){
+ const ops=Object.keys(OPS).filter(o=>pr.on[o]);
+ const seen=new Set(),list=[];
+ for(let k=0;k<n;k++){
+  let P,t=0;const op=ops[k%ops.length];
+  do{P=gen(op,pr.lv[op]);t++}while(seen.has(P.op+P.a+'_'+P.b)&&t<30);
+  seen.add(P.op+P.a+'_'+P.b);reset(P);list.push(P);
+ }
+ return list.sort(()=>Math.random()-.5);
+}
+function startSession(i){
+ const list=genList(S.profiles[i],S.profiles[i].count);
+ G={act:{r:'',p:-1},list,i:0,prof:i,fx:'',lastAns:0};
+ startProblem();view='play';draw();
+}
+
+const star=on=>`<svg viewBox="0 0 24 24" class="star ${on?'on':''}" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>`;
+function board(P,h){
+ const A=G.act,L=len(P.res),live=!P.done;
+ const hi=h===0&&live&&P.kind==='col'?G.lastAns:-1;
+ const cell=(cls,t)=>`<div class="cell ${cls}">${t}</div>`;
+ const ans=p=>`<button class="cell ans ${P.st[p]||''} ${live&&A.r==='ans'&&A.p===p?'act':''} ${p===hi?'hi':''}" data-r="ans" data-p="${p}" aria-label="Antwoord">${esc(P.ans[p]||'')}</button>`;
+ let items,cols;
+ if(P.kind==='row'){
+  items=[...String(P.a)].map(d=>cell('dig',d)).concat(cell('op',SYM[P.op]),[...String(P.b)].map(d=>cell('dig',d)),cell('op','='));
+  for(let p=L-1;p>=0;p--)items.push(ans(p));
+  cols=items.length;
+ }else{
+  cols=Math.max(len(P.a),len(P.b),L)+1;items=[];
+  const H=p=>p===hi?'hi':'';
+  for(let c=0;c<cols;c++){const p=cols-1-c;items.push(P.scrPos.includes(p)?`<button class="cell scr ${P.auto[p]?'auto':''} ${live&&A.r==='scr'&&A.p===p?'act':''} ${H(p)}" data-r="scr" data-p="${p}" aria-label="Kladvakje">${esc(P.scr[p]||'')}</button>`:cell(H(p),''))}
+  for(let c=0;c<cols;c++){const p=cols-1-c;items.push(cell(`dig ${P.strike[p]?'strike':''} ${H(p)}`,p<len(P.a)?dg(P.a,p):''))}
+  for(let c=0;c<cols;c++){const p=cols-1-c;items.push(cell(`dig under ${H(p)}`,c===0?SYM[P.op]:p<len(P.b)?dg(P.b,p):''))}
+  for(let c=0;c<cols;c++){const p=cols-1-c;items.push(p<L?ans(p):cell('',''))}
+ }
+ return `<div class="board" style="--n:${cols+1}"><div class="g" style="grid-template-columns:repeat(${cols},var(--c))">${items.join('')}</div></div>`;
+}
+function frames(arr){
+ let out='';for(let k=0;k<arr.length;k+=10){const ch=arr.slice(k,k+10);while(ch.length<10)ch.push('');out+=`<span class="tf">${ch.map(c=>`<i class="${c}"></i>`).join('')}</span>`}
+ return `<div>${out}</div>`;
+}
+function hintHTML(P){
+ if(P.kind==='col')return `<p>${esc(P.hint[G.lastAns]||'')}</p>`;
+ if(P.op==='mul'?P.a>10||P.b>10:P.op==='add'?P.res>20:P.a>20)return rijgen(P);
+ if(P.op==='mul')return `<div class="groups">${Array.from({length:P.a},()=>`<span class="grp">${'<i class="b"></i>'.repeat(P.b)}</span>`).join('')}</div><p>${P.a} groepjes van ${P.b}. Tel ze allemaal.</p>`;
+ if(P.op==='add')return frames([...Array(P.a).fill('b'),...Array(P.b).fill('r')])+`<p>${P.a} blauwe en ${P.b} rode stippen. Hoeveel samen?</p>`;
+ return frames([...Array(P.a-P.b).fill('b'),...Array(P.b).fill('x')])+`<p>Er zijn er ${P.a}. Er gaan er ${P.b} weg. Hoeveel blijven er over?</p>`;
+}
+function parts(n){const out=[];for(let p=len(n)-1;p>=0;p--){const v=dg(n,p)*10**p;if(v)out.push(v)}return out}
+function rijgen(P){
+ const L=[];
+ if(P.op==='mul'){const ps=parts(P.a);if(ps.length<2)return `<p>${P.a/10} × ${P.b} = ${P.a/10*P.b}. Zet er een 0 achter.</p>`;
+  L.push(`Splits ${P.a} in ${ps.join(' en ')}.`);let sum=0;for(const v of ps){L.push(`${v} × ${P.b} = ${v*P.b}`);sum+=v*P.b}
+  L.push(`${ps.map(v=>v*P.b).join(' + ')} = ${sum}`);}
+ else{const ps=parts(P.b),s=P.op==='add'?'+':'−';let cur=P.a;
+  if(ps.length>1)L.push(`Splits ${P.b} in ${ps.join(' en ')}.`);
+  for(const v of ps){const nx=P.op==='add'?cur+v:cur-v;L.push(`${cur} ${s} ${v} = ${nx}`);cur=nx}}
+ return L.map(t=>`<p>${t}</p>`).join('');
+}
+function pad(h){
+ const k=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-a="d" data-v="${n}">${n}</button>`).join('');
+ return `<div class="pad">${k}<button class="del" data-a="del" aria-label="Wissen">Wis</button><button data-a="d" data-v="0">0</button>${h>0?'<button class="ok" data-a="check">Klaar</button>':'<span class="blank"></span>'}</div>`;
+}
+function summary(p){
+ const o=Object.keys(OPS).filter(k=>p.on[k]).map(k=>`${OPS[k]}: ${LV[k].find(x=>x[0]===p.lv[k])[1].toLowerCase()}`);
+ return `${o.map(esc).join('<br>')}<br>${p.count} sommen, ${HELP[p.help].toLowerCase()}`;
+}
+function homeView(){
+ return `<p class="intro">Wie gaat er rekenen?</p><div class="kids">${S.profiles.map((p,i)=>{
+  const ops=Object.keys(OPS).filter(k=>p.on[k]),s=gen(ops[0],p.lv[ops[0]]);reset(s);s.done=true;
+  for(let q=0;q<len(s.res);q++)s.ans[q]=String(dg(s.res,q));
+  const h=p.hist[p.hist.length-1];
+  return `<article class="kid"><h2>${esc(p.name)}</h2><div class="paper">${board(s,2)}</div><p>${summary(p)}</p><p class="last">${h?`Vorige keer (${esc(h.d)}): ${h.g} van ${h.n} in één keer goed`:'Nog niet geoefend'}</p><button class="big" data-a="start" data-i="${i}">Beginnen</button>${window.Android?`<button class="ghost wide" data-a="nprint" data-i="${i}">Werkblad printen</button><button class="ghost wide" data-a="nsave" data-i="${i}">PDF opslaan</button><p class="last dlmsg" aria-live="polite">${esc(dlMsg[i]||'')}</p>`:DL?`<button class="ghost wide" data-a="pdf" data-i="${i}">Werkblad printen (PDF)</button><p class="last dlmsg" aria-live="polite">${esc(dlMsg[i]||'')}</p>`:''}</article>`}).join('')}</div>`;
+}
+function playView(){
+ const P=G.list[G.i],h=S.profiles[G.prof].help,last=G.i+1>=G.list.length;
+ return `<div class="bar"><button class="ghost" data-a="home">Stoppen</button><div class="prog" aria-hidden="true">${G.list.map((q,i)=>`<i class="${i<G.i||(i===G.i&&q.done)?(q.good?'g':'f'):i===G.i?'c':''}"></i>`).join('')}</div><span class="cnt">${G.i+1} / ${G.list.length}</span></div>
+ <div class="paper" id="paper">${board(P,h)}</div>
+ <p class="msg ${P.err?'err':''}" id="msg" aria-live="polite">${P.done&&P.good?star(true).replace('class="star on"','class="star on pop" style="width:28px;height:28px;vertical-align:-5px;margin-right:6px"'):''}${esc(P.msg)}</p>
+ ${P.showHint?`<div class="hint">${hintHTML(P)}</div>`:''}
+ ${P.done?`<button class="big" data-a="next">${last?'Klaar!':'Volgende'}</button>`:`${h<2?`<div class="tools"><button class="ghost" data-a="hint">${P.showHint?'Hint verbergen':'Hint'}</button></div>`:''}${pad(h)}`}`;
+}
+function doneView(){
+ const g=G.list.filter(q=>q.good).length,n=G.list.length,p=S.profiles[G.prof];
+ const t=g===n?'Alles in één keer goed!':g>=n*.7?'Heel goed gedaan!':'Goed geoefend!';
+ return `<div class="done"><h2>${t}</h2><div class="stars">${G.list.map(q=>star(q.good)).join('')}</div><p>${esc(p.name)} had ${g} van de ${n} sommen in één keer goed.</p><button class="big" data-a="start" data-i="${G.prof}">Nog een keer</button><button class="ghost" style="margin-top:12px" data-a="home">Ander kind</button></div>`;
+}
+function settingsView(){
+ return `<div class="bar"><button class="ghost" data-a="home">Terug</button><h2>Instellingen</h2></div>${S.profiles.map((p,i)=>`<section class="set">
+ <label class="nm">Naam<input type="text" data-k="name" data-i="${i}" value="${esc(p.name)}" maxlength="20"></label>
+ ${Object.keys(OPS).map(o=>`<div class="oprow"><label class="chk"><input type="checkbox" data-k="on" data-o="${o}" data-i="${i}" ${p.on[o]?'checked':''}>${OPS[o]}</label><select data-k="lv" data-o="${o}" data-i="${i}" ${p.on[o]?'':'disabled'} aria-label="Niveau ${OPS[o]}">${LV[o].map(([v,t])=>`<option value="${v}" ${p.lv[o]===v?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')}
+ <label class="nm">Aantal sommen<select data-k="count" data-i="${i}">${[5,6,8,10,15,20].map(n=>`<option ${p.count===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <fieldset><legend>Hulp</legend>${HELP.map((t,h)=>`<label class="rad"><input type="radio" name="h${i}" data-k="help" data-i="${i}" value="${h}" ${p.help===h?'checked':''}><span><b>${t}</b><small>${HELPD[h]}</small></span></label>`).join('')}</fieldset>
+ <h3>Laatste keren</h3>${p.hist.length?`<ul class="hist">${p.hist.slice(-8).reverse().map(x=>`<li><span>${esc(x.d)}</span><span>${x.g} van ${x.n} in één keer goed</span><span class="muted">${HELP[x.h]||''}</span></li>`).join('')}</ul><button class="ghost" data-a="clear" data-i="${i}">Wis geschiedenis</button>`:'<p class="muted">Nog niet geoefend.</p>'}
+ </section>`).join('')}<p class="muted">Alles wordt alleen in deze browser bewaard.</p>`;
+}
+function draw(){
+ const app=$('#app');
+ app.innerHTML=view==='home'?homeView():view==='play'?playView():view==='done'?doneView():settingsView();
+ $('#parent').hidden=view==='settings';
+ if(G.fx==='shake'){const g=$('#paper .g');if(g)g.classList.add('shake')}
+ G.fx='';
+}
+
+function move(P,dir){
+ const L=len(P.res),p=G.act.p+(P.kind==='col'?dir:-dir);
+ if(p>=0&&p<L){G.act={r:'ans',p};G.lastAns=p;applyNotes(P,p)}
+}
+function put(d){
+ const P=G.list[G.i],h=S.profiles[G.prof].help,A=G.act;
+ if(P.done||A.p<0)return;
+ if(A.r==='scr'){
+  let v=(P.scr[A.p]||'')+d;if(v.length>2||P.auto[A.p])v=String(d);
+  P.scr[A.p]=v;delete P.auto[A.p];
+  if(P.op!=='sub'){G.act={r:'ans',p:G.lastAns}}
+  draw();return;
+ }
+ const p=A.p;P.ans[p]=String(d);P.st[p]='';P.msg='';P.err=false;
+ if(h===0){
+  if(d===dg(P.res,p)){P.st[p]='ok';move(P,1);if(allOk(P))return win(P)}
+  else{P.st[p]='bad';P.mist++;P.msg='Bijna! Probeer nog eens.';P.err=true;G.fx='shake';
+   setTimeout(()=>{if(P.st[p]==='bad'&&!P.done){P.ans[p]='';P.st[p]='';draw()}},800)}
+ }else move(P,1);
+ draw();
+}
+const allOk=P=>{for(let p=0;p<len(P.res);p++)if(P.st[p]!=='ok')return false;return true};
+function erase(){
+ const P=G.list[G.i],A=G.act;if(P.done||A.p<0)return;
+ if(A.r==='scr'){P.scr[A.p]='';delete P.auto[A.p];draw();return}
+ if(!P.ans[A.p]){const q=A.p+(P.kind==='col'?-1:1);if(q>=0&&q<len(P.res)){G.act={r:'ans',p:q};G.lastAns=q}}
+ P.ans[G.act.p]='';P.st[G.act.p]='';draw();
+}
+function win(P){P.done=true;P.good=P.mist===0;P.msg=P.good?PRAISE[r(0,PRAISE.length-1)]:'Gelukt! Goed doorgezet.';P.err=false;P.showHint=false;draw()}
+function check(){
+ const P=G.list[G.i],h=S.profiles[G.prof].help,L=len(P.res);
+ if(P.done)return;
+ for(let p=0;p<L;p++)if(!P.ans[p]){P.msg='Vul eerst alle vakjes in.';P.err=true;draw();return}
+ P.tries++;let ok=true;
+ for(let p=0;p<L;p++){const good=+P.ans[p]===dg(P.res,p);if(!good)ok=false;P.st[p]=good?'ok':(h===1?'bad':'')}
+ if(ok)return win(P);
+ P.mist++;
+ if(P.tries>=2){for(let p=0;p<L;p++){if(P.st[p]!=='ok'){P.ans[p]=String(dg(P.res,p));P.st[p]='fix'}}
+  P.done=true;P.good=false;P.msg='Kijk, zo moet het. Volgende keer lukt het!';P.err=true;draw();return}
+ P.msg=h===1?'Nog niet helemaal. De rode vakjes kloppen niet.':'Nog niet goed. Kijk nog eens.';P.err=true;G.fx='shake';
+ const first=[...Array(L).keys()].find(p=>P.st[p]!=='ok');if(first!==undefined&&h===1){G.act={r:'ans',p:first};G.lastAns=first}
+ draw();
+}
+function next(){
+ if(G.i+1>=G.list.length){
+  const p=S.profiles[G.prof];
+  p.hist.push({d:new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'short'}),n:G.list.length,g:G.list.filter(q=>q.good).length,h:p.help});
+  p.hist=p.hist.slice(-30);save();view='done';draw();return;
+ }
+ G.i++;startProblem();draw();
+}
+
+let DL=null;const dlMsg={};
+(async()=>{try{if(window.claude&&typeof window.claude.use==='function'){DL=await window.claude.use('downloads');if(DL&&view==='home')draw()}}catch(e){}})();
+function sheet(doc,pr,list,key,no){
+ const cs=7,X0=14,Y0=36,COLS=26,ROWS=35,cx=c=>X0+c*cs,cy=r=>Y0+r*cs;
+ const INK=[24,32,58],RED=[204,42,42],BLUE=[29,47,158];
+ doc.setDrawColor(201,215,240);doc.setLineWidth(.2);
+ for(let c=0;c<=COLS;c++)doc.line(cx(c),Y0,cx(c),cy(ROWS));
+ for(let r=0;r<=ROWS;r++)doc.line(X0,cy(r),cx(COLS),cy(r));
+ doc.setDrawColor(232,150,150);doc.setLineWidth(.5);doc.line(X0-4,10,X0-4,287);
+ doc.setFont('helvetica','bold');doc.setFontSize(24);doc.setTextColor(...BLUE);doc.text(key?'Antwoorden':'Rekenschrift',X0,20);
+ doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(91,100,129);
+ const on=Object.keys(OPS).filter(o=>pr.on[o]).map(o=>OPS[o]);doc.text((on.length>1?on.slice(0,-1).join(', ')+' en '+on[on.length-1]:on[0])+' - 20 sommen - werkblad '+no,X0,27);
+ doc.setFontSize(12);doc.setTextColor(...INK);
+ doc.text('Naam: '+pr.name,196,15,{align:'right'});
+ doc.text('Datum: ______________',196,23,{align:'right'});
+ if(!key)doc.text('Goed: _____ van de 20',196,31,{align:'right'});
+ const digit=(t,c,r,col)=>{doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...col);doc.text(String(t),cx(c)+cs/2,cy(r)+cs*.75,{align:'center'})};
+ const op=(o,c,r)=>{const mx=cx(c)+cs/2,my=cy(r)+cs/2,s=cs*.22;doc.setDrawColor(...INK);doc.setLineWidth(.6);
+  if(o==='add'){doc.line(mx-s,my,mx+s,my);doc.line(mx,my-s,mx,my+s)}
+  else if(o==='sub')doc.line(mx-s,my,mx+s,my);
+  else if(o==='mul'){const t=s*.8;doc.line(mx-t,my-t,mx+t,my+t);doc.line(mx-t,my+t,mx+t,my-t)}
+  else{doc.line(mx-s,my-.9,mx+s,my-.9);doc.line(mx-s,my+.9,mx+s,my+.9)}};
+ const label=(n,c,r)=>{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(140,148,170);doc.text(String(n),cx(c)+1,cy(r)+3)};
+ const col=list.filter(p=>p.kind==='col'),row=list.filter(p=>p.kind==='row');let n=0;
+ const nC=Math.ceil(col.length/4),nR=Math.ceil(row.length/2);let cS=5,rS=2;const T=2,AV=ROWS-T;
+ if(nC*6+nR*2<=AV)cS=6;if(nC*cS+nR*3<=AV)rS=3;
+ col.forEach((P,k)=>{
+  n++;const L=len(P.res),W=Math.max(len(P.a),len(P.b),L)+1,e=1+(k%4)*6+4,r=T+Math.floor(k/4)*cS;
+  label(n,e-W,r);
+  doc.setDrawColor(150,160,190);doc.setLineWidth(.25);doc.setLineDashPattern([.8,.6],0);
+  for(const p of P.scrPos)doc.rect(cx(e-p)+cs*.22,cy(r)+cs*.28,cs*.56,cs*.6);
+  doc.setLineDashPattern([],0);
+  for(let p=0;p<len(P.a);p++)digit(dg(P.a,p),e-p,r+1,INK);
+  for(let p=0;p<len(P.b);p++)digit(dg(P.b,p),e-p,r+2,INK);
+  op(P.op,e-W+1,r+2);
+  doc.setDrawColor(...INK);doc.setLineWidth(.7);doc.line(cx(e-W+1),cy(r+3),cx(e+1),cy(r+3));
+  if(key)for(let p=0;p<L;p++)digit(dg(P.res,p),e-p,r+3,RED);
+ });
+ const r0=T+nC*cS;
+ row.forEach((P,k)=>{
+  n++;const x=1+(k%2)*13,r=r0+Math.floor(k/2)*rS;let c=x+1;
+  label(n,x,r);
+  for(const d of String(P.a))digit(d,c++,r,INK);
+  op(P.op,c++,r);
+  for(const d of String(P.b))digit(d,c++,r,INK);
+  op('eq',c++,r);
+  if(key)for(const d of String(P.res))digit(d,c++,r,RED);
+ });
+}
+function fname(i,no){const nm=S.profiles[i].name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'kind';return `werkblad-${nm}-${String(no).padStart(3,'0')}.pdf`}
+function nativePdf(i,mode){
+ if(!window.jspdf){dlMsg[i]='De PDF-maker laadt nog. Probeer het zo nog eens.';draw();return}
+ const no=(S.profiles[i].sheets||0)+1;let b64;
+ try{b64=makePDF(i,no,true)}catch(e){dlMsg[i]='Het maken van de PDF ging mis.';draw();return}
+ if(mode==='print'){window.Android.printPdf(b64,fname(i,no));dlMsg[i]=`Werkblad ${no}: kies je printer. Alleen het werkblad? Kies pagina 1.`}
+ else if(window.Android.savePdf(b64,fname(i,no)))dlMsg[i]=`Werkblad ${no} staat in Downloads.`;
+ else{dlMsg[i]='Opslaan lukte niet.';draw();return}
+ S.profiles[i].sheets=no;save();draw();
+}
+window.appBack=()=>{if(view!=='home'){view='home';draw();return true}return false};
+function makePDF(i,no,b64){
+ const pr=S.profiles[i],list=genList(pr,20),doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+ sheet(doc,pr,list,false,no);doc.addPage();sheet(doc,pr,list,true,no);
+ return b64?doc.output('datauristring').split(',')[1]:doc.output('arraybuffer');
+}
+async function pdf(i){
+ if(!DL)return;
+ if(!window.jspdf){dlMsg[i]='De PDF-maker laadt nog. Probeer het zo nog eens.';draw();return}
+ const no=(S.profiles[i].sheets||0)+1;
+ let data;try{data=makePDF(i,no)}catch(e){dlMsg[i]='Het maken van de PDF ging mis.';draw();return}
+ try{await DL.save({filename:fname(i,no),data});S.profiles[i].sheets=no;save();dlMsg[i]=`Werkblad ${no} opgeslagen. Open het bestand en print het.`}
+ catch(e){const c=e&&e.code;dlMsg[i]=c==='declined'?'Opslaan geannuleerd.':c==='rate_limited'?'Even wachten en dan nog eens proberen.':c==='host_unavailable'?'Deze app kan geen bestanden opslaan. Open de pagina in een browser.':'Opslaan lukt hier niet.'}
+ draw();
+}
+document.addEventListener('click',e=>{
+ const c=e.target.closest('[data-r]');
+ if(c&&view==='play'){const P=G.list[G.i];if(P.done)return;const p=+c.dataset.p;
+  G.act={r:c.dataset.r,p};if(c.dataset.r==='ans'){G.lastAns=p;if(P.st[p]==='bad'){P.st[p]=''}}draw();return}
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a,P=G.list[G.i];
+ if(a==='d')put(+b.dataset.v);
+ else if(a==='del')erase();
+ else if(a==='check')check();
+ else if(a==='next')next();
+ else if(a==='hint'){P.showHint=!P.showHint;P.hinted=true;draw()}
+ else if(a==='start')startSession(+b.dataset.i);
+ else if(a==='pdf')pdf(+b.dataset.i);
+ else if(a==='nprint')nativePdf(+b.dataset.i,'print');
+ else if(a==='nsave')nativePdf(+b.dataset.i,'save');
+ else if(a==='home'){view='home';draw()}
+ else if(a==='settings'){view='settings';draw()}
+ else if(a==='clear'){S.profiles[+b.dataset.i].hist=[];save();draw()}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.k==='name'){S.profiles[+t.dataset.i].name=t.value.trim()||'Kind';save()}});
+document.addEventListener('change',e=>{
+ const t=e.target,k=t.dataset.k;if(!k||k==='name')return;
+ const p=S.profiles[+t.dataset.i];
+ if(k==='on'){p.on[t.dataset.o]=t.checked;if(!Object.values(p.on).some(Boolean))p.on[t.dataset.o]=true}
+ else if(k==='lv')p.lv[t.dataset.o]=t.value;
+ else if(k==='count')p.count=+t.value;
+ else if(k==='help')p.help=+t.value;
+ save();draw();
+});
+document.addEventListener('keydown',e=>{
+ if(view!=='play'||e.target.tagName==='INPUT')return;
+ const P=G.list[G.i];
+ if(/^[0-9]$/.test(e.key)){e.preventDefault();put(+e.key)}
+ else if(e.key==='Backspace'){e.preventDefault();erase()}
+ else if(e.key==='Enter'){e.preventDefault();P.done?next():S.profiles[G.prof].help>0&&check()}
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(P.done)return;const left=e.key==='ArrowLeft';
+  const q=G.act.p+(left?1:-1);if(G.act.r==='ans'&&q>=0&&q<len(P.res)){G.act={r:'ans',p:q};G.lastAns=q;draw()}}
+});
+draw();
+}
+</script>
+</body>
+</html>
