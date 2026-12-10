@@ -16,7 +16,7 @@
 --bg:#f3f5fb;--paper:#ffffff;--grid:#c9d7f0;
 --ink:#1d2f9e;--text:#18203a;--muted:#5b6481;
 --red:#cc2a2a;--redbg:#fde8e7;--tint:#e6ecff;
---hi:#fff6d6;--key:#ffffff;--gold:#f1b300;--margin:#efb0b0}
+--hi:#fff6d6;--key:#ffffff;--gold:#f1b300;--green:#178a3c;--margin:#efb0b0}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 Andika,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
@@ -39,6 +39,7 @@ main{max-width:760px;margin:auto;padding:0 max(4vw,16px) 40px}
 .g{display:grid}
 .cell{width:var(--c);height:var(--c);display:grid;place-items:center;font-size:calc(var(--c)*.64);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;padding:0;border:0;background:none}
 .dig,.op{color:var(--text)}
+.op-add{color:var(--green)}.op-sub{color:var(--red)}
 .under{box-shadow:inset 0 -3px 0 var(--text)}
 .ans{color:var(--ink);border-radius:6px}
 .ans:empty::after{content:"";width:40%;height:3px;border-radius:2px;background:var(--grid);margin-top:45%}
@@ -213,7 +214,7 @@ function board(P,h){
  const ans=p=>`<button class="cell ans ${P.st[p]||''} ${live&&A.r==='ans'&&A.p===p?'act':''} ${p===hi?'hi':''}" data-r="ans" data-p="${p}" aria-label="Antwoord">${esc(P.ans[p]||'')}</button>`;
  let items,cols;
  if(P.kind==='row'){
-  items=[...String(P.a)].map(d=>cell('dig',d)).concat(cell('op',SYM[P.op]),[...String(P.b)].map(d=>cell('dig',d)),cell('op','='));
+  items=[...String(P.a)].map(d=>cell('dig',d)).concat(cell('op op-'+P.op,SYM[P.op]),[...String(P.b)].map(d=>cell('dig',d)),cell('op','='));
   for(let p=L-1;p>=0;p--)items.push(ans(p));
   cols=items.length;
  }else{
@@ -362,7 +363,7 @@ function sheet(doc,pr,list,key,no){
  doc.text('Datum: ______________',196,23,{align:'right'});
  if(!key)doc.text('Goed: _____ van de 20',196,31,{align:'right'});
  const digit=(t,c,r,col)=>{doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(...col);doc.text(String(t),cx(c)+cs/2,cy(r)+cs*.75,{align:'center'})};
- const op=(o,c,r)=>{const mx=cx(c)+cs/2,my=cy(r)+cs/2,s=cs*.22;doc.setDrawColor(...INK);doc.setLineWidth(.6);
+ const op=(o,c,r)=>{const mx=cx(c)+cs/2,my=cy(r)+cs/2,s=cs*.22;doc.setDrawColor(...(o==='add'?[23,138,60]:o==='sub'?RED:INK));doc.setLineWidth(o==='add'||o==='sub'?.9:.6);
   if(o==='add'){doc.line(mx-s,my,mx+s,my);doc.line(mx,my-s,mx,my+s)}
   else if(o==='sub')doc.line(mx-s,my,mx+s,my);
   else if(o==='mul'){const t=s*.8;doc.line(mx-t,my-t,mx+t,my+t);doc.line(mx-t,my+t,mx+t,my-t)}
